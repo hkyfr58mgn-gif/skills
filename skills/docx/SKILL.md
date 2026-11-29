@@ -62,14 +62,9 @@ Word splits text across many `<w:r>` runs (revision ids, spell-check markers), s
 
 **Tracked changes:** when redlining, validate with `--author "<the name you redlined under>"` (needs `--original`) — it reports any text you changed without a `<w:ins>`/`<w:del>` around it, which is easy to do by accident and invisible in the accepted view. Wrap runs in `<w:ins>`/`<w:del>` with `w:id`, `w:author`, `w:date` attributes. Inside `<w:del>`, the text element is `<w:delText>`, not `<w:t>`. A deleted paragraph mark (`<w:pPr><w:rPr><w:del w:id=".." w:author=".." w:date=".."/></w:rPr></w:pPr>`) means "merge this paragraph into the next" — so deleting a paragraph outright is that plus a `<w:del>` around every run. The `<w:del/>` must come before the rPr's other children; their order is schema-enforced.
 
-To produce a clean copy with all tracked changes accepted: `python scripts/accept_changes.py in.docx out.docx`.
+To produce a clean copy with all tracked changes accepted: `python scripts/accept_changes.py in.docx out.docx`. It edits the XML directly, as Word accepts changes: insertions and moves keep their text, deletions go, formatting changes keep the new formatting, a deleted table row is removed, and a deleted paragraph mark joins its paragraph to the next one, which keeps the next paragraph's formatting. So a paragraph whose text and mark are all deleted vanishes, and a spacer paragraph after it stays. Only the parts that held changes (`document.xml`, headers, footers, footnotes, comments, styles) are rewritten; every other part is copied byte-for-byte. It prints how many changes it accepted and which parts it rewrote, and exits non-zero on failure.
 
-Accepting a deleted paragraph mark should join that paragraph to the one below it, so a paragraph whose runs are *all* deleted vanishes. Word does this; `accept_changes.py` and `pandoc --track-changes=accept` don't always. Both fail the same way — they strip the deleted text but leave the emptied paragraph behind, which reads as a stray empty bullet when it was auto-numbered:
-
-- `pandoc --track-changes=accept` never joins the paragraphs.
-- `accept_changes.py` (LibreOffice) joins them correctly, except when the deleted paragraph is followed by an empty spacer paragraph.
-
-An empty bullet in either view is an artifact of that view, not a defect in the document. Check paragraph deletions in the XML.
+`pandoc --track-changes=accept` is fine for *reading* the accepted text, but it never joins paragraphs: a fully deleted paragraph shows up as an empty one, or as a stray empty bullet when it was auto-numbered. That is an artifact of pandoc's view, not a defect in the document.
 
 ## Comments
 
